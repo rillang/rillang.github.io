@@ -7,5 +7,5 @@ compress: bool true
 exclude: array of 2
 port: 2222
 $ rill run explore.rl broken.json
-error: invalid JSON at line 3, column 32: unexpected character ']'
+error: /sources: unexpected character ']' at line 3, column 32: invalid JSON
 [exit 1]

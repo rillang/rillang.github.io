@@ -9,7 +9,7 @@ import "std/time"
 fn main() -> Void! {
   let args = os.args()
   let file = if args.len() > 0 { args[0] } else { "tasks.json" }
-  let tasks = json.parse(fs.readFile(file)?)?
+  let tasks = json.decode<json.Json>(fs.readFile(file)?)?
   for t in json.items(json.get(tasks, "tasks")) {
     let name = json.str(json.get(t, "name")) ?? "?"
     let argv = json.items(json.get(t, "run")).map { a in json.str(a) ?? "" }

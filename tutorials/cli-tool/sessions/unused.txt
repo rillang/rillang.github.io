@@ -6,8 +6,8 @@ error[E0043]: import "std/strings" is not used
   | ^
 
 error[E0042]: 'unused' is never used (name it _unused if that is intended)
- --> unused.warn.rl:5:3
+ --> unused.warn.rl:5:7
   |
 5 |   let unused = 42
-  |   ^
+  |       ^
 [exit 1]
