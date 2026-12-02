@@ -19,6 +19,7 @@ Run any of them with `rill run book/by-example/examples/<name>.rl`.
 
 - [Functions](functions.md)
 - [Argument labels](labels.md)
+- [Variadic parameters](variadics.md)
 - [Closures](closures.md)
 - [UFCS](ufcs.md)
 - [inout parameters](inout.md)
