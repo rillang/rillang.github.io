@@ -12,8 +12,8 @@ fn main() -> Void! {
   print(fmt.float(math.pi, prec: 3))
   print(strings.join(slices.sort(["pear", "apple", "fig"]), ", "))
   print(path.join("src/lib", "../main.rl"))
-  let doc = json.parse("{\"name\": \"rill\", \"tags\": [\"fast\"]}")?
+  let doc = json.decode<json.Json>("{\"name\": \"rill\", \"tags\": [\"fast\"]}")?
   print(json.str(json.get(doc, "name")) ?? "?")
-  print(json.pretty(doc))
+  print(json.Options(pretty: true).encode(doc)?)
   print(time.text(time.milliseconds(1500)))
 }
