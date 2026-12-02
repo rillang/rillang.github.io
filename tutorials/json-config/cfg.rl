@@ -61,7 +61,7 @@ fn int(_ o: Map<String, json.Json>, _ at: String, _ key: String, def: Int, low: 
     return def
   }
   guard let n = json.int(j) else {
-    problems.push("$at$key: expected a whole number, got ${json.stringify(j)}")
+    problems.push("$at$key: expected a whole number, got ${json.encode(j) ?? "null"}")
     return def
   }
   if n < low || n > high {
@@ -160,9 +160,9 @@ fn main() -> Void! {
     return fail("usage: cfg <file.json>")
   }
   let file = args[0]
-  let doc = json.parse(fs.readFile(file)?)?
+  let doc = json.decode<json.Json>(fs.readFile(file)?)?
   switch load(doc) {
-  case .ok(c): print(json.pretty(toJson(c)))
+  case .ok(c): print(json.Options(pretty: true).encode(toJson(c)) ?? "null")
   case .err(e):
     eprint("$file: invalid configuration:")
     for line in e.msg.lines() {
@@ -173,14 +173,14 @@ fn main() -> Void! {
 }
 
 fn problemsIn(_ text: String) -> String {
-  switch load(json.parse(text) ?? .null) {
+  switch load(json.decode<json.Json>(text) ?? .null) {
   case .ok(_): return ""
   case .err(e): return e.msg
   }
 }
 
 test "defaults" {
-  let c = load(json.parse("{\"name\": \"n\", \"sources\": [\"/a\"], \"target\": {\"host\": \"h\"}}") ?? .null)
+  let c = load(json.decode<json.Json>("{\"name\": \"n\", \"sources\": [\"/a\"], \"target\": {\"host\": \"h\"}}") ?? .null)
   switch c {
   case .ok(conf): expect(conf.target.port == 22 && conf.keepDaily == 7 && !conf.compress)
   case .err(_): expect(false)

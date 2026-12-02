@@ -456,7 +456,7 @@ import "std/json"
 fuzz "parse" (s: String, depth: Int) {
   seed("{}", 1)
   seed("[[1]]", 3)
-  let _ = json.parse(s) // a panic or a failed expect is a finding
+  let _ = json.decode<json.Json>(s) // a panic or a failed expect is a finding
 }
 ```
 

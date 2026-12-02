@@ -1,13 +1,13 @@
 $ rill build warnings.warn.rl -o warnings
 warning[W0004]: 'name' is never changed: declare it with let
- --> warnings.warn.rl:4:3
+ --> warnings.warn.rl:4:7
   |
 4 |   var name = "fox.txt"
-  |   ^
+  |       ^
 $ rill build --deny-warnings warnings.warn.rl -o warnings
 error[W0004]: 'name' is never changed: declare it with let
- --> warnings.warn.rl:4:3
+ --> warnings.warn.rl:4:7
   |
 4 |   var name = "fox.txt"
-  |   ^
+  |       ^
 [exit 1]

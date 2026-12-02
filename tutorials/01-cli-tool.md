@@ -346,10 +346,10 @@ error[E0043]: import "std/strings" is not used
   | ^
 
 error[E0042]: 'unused' is never used (name it _unused if that is intended)
- --> unused.warn.rl:5:3
+ --> unused.warn.rl:5:7
   |
 5 |   let unused = 42
-  |   ^
+  |       ^
 [exit 1]
 ```
 
@@ -374,16 +374,16 @@ fn main() -> Void! {
 ```text
 $ rill build warnings.warn.rl -o warnings
 warning[W0004]: 'name' is never changed: declare it with let
- --> warnings.warn.rl:4:3
+ --> warnings.warn.rl:4:7
   |
 4 |   var name = "fox.txt"
-  |   ^
+  |       ^
 $ rill build --deny-warnings warnings.warn.rl -o warnings
 error[W0004]: 'name' is never changed: declare it with let
- --> warnings.warn.rl:4:3
+ --> warnings.warn.rl:4:7
   |
 4 |   var name = "fox.txt"
-  |   ^
+  |       ^
 [exit 1]
 ```
 

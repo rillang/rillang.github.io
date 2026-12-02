@@ -26,7 +26,7 @@ Only `name`, `sources` and `target.host` are required; `target.port` defaults to
 
 ## Step 1: the `Json` enum
 
-`json.parse` returns `Json!`, a value of this enum or an error:
+`json.decode<json.Json>` returns `Json!`, a value of this enum or an error:
 
 ```swift
 pub enum Json {
@@ -59,7 +59,7 @@ fn kind(_ j: json.Json) -> String = switch j {
 }
 
 fn main() -> Void! {
-  let doc = json.parse(fs.readFile(os.args()[0])?)?
+  let doc = json.decode<json.Json>(fs.readFile(os.args()[0])?)?
   let fields = switch doc {
     case .obj(f): f
     default: return fail("expected an object, got ${kind(doc)}")
@@ -95,7 +95,7 @@ compress: bool true
 exclude: array of 2
 port: 2222
 $ rill run explore.rl broken.json
-error: invalid JSON at line 3, column 32: unexpected character ']'
+error: /sources: unexpected character ']' at line 3, column 32: invalid JSON
 [exit 1]
 ```
 
@@ -169,7 +169,7 @@ fn int(_ o: Map<String, json.Json>, _ at: String, _ key: String, def: Int, low: 
     return def
   }
   guard let n = json.int(j) else {
-    problems.push("$at$key: expected a whole number, got ${json.stringify(j)}")
+    problems.push("$at$key: expected a whole number, got ${json.encode(j) ?? "null"}")
     return def
   }
   if n < low || n > high {
@@ -268,9 +268,9 @@ fn main() -> Void! {
     return fail("usage: cfg <file.json>")
   }
   let file = args[0]
-  let doc = json.parse(fs.readFile(file)?)?
+  let doc = json.decode<json.Json>(fs.readFile(file)?)?
   switch load(doc) {
-  case .ok(c): print(json.pretty(toJson(c)))
+  case .ok(c): print(json.Options(pretty: true).encode(toJson(c)) ?? "null")
   case .err(e):
     eprint("$file: invalid configuration:")
     for line in e.msg.lines() {
@@ -281,14 +281,14 @@ fn main() -> Void! {
 }
 
 fn problemsIn(_ text: String) -> String {
-  switch load(json.parse(text) ?? .null) {
+  switch load(json.decode<json.Json>(text) ?? .null) {
   case .ok(_): return ""
   case .err(e): return e.msg
   }
 }
 
 test "defaults" {
-  let c = load(json.parse("{\"name\": \"n\", \"sources\": [\"/a\"], \"target\": {\"host\": \"h\"}}") ?? .null)
+  let c = load(json.decode<json.Json>("{\"name\": \"n\", \"sources\": [\"/a\"], \"target\": {\"host\": \"h\"}}") ?? .null)
   switch c {
   case .ok(conf): expect(conf.target.port == 22 && conf.keepDaily == 7 && !conf.compress)
   case .err(_): expect(false)
@@ -316,10 +316,10 @@ The pieces:
   list of known keys (`slices.contains`).
 - **Building JSON.** `json.object(keys, values)` builds an object with the keys in that
   order, `.num(Float(n))` a number (JSON numbers are `Float`s; whole numbers print without
-  a fraction), and `xs.map { json.Json.str($) }` an array. `json.pretty` indents by two
-  spaces, `json.stringify` writes compact JSON.
+  a fraction), and `xs.map { json.Json.str($) }` an array. `json.Options(pretty: true).encode`
+  indents by two spaces, `json.encode` writes compact JSON.
 - **Tests** call `load` on JSON text directly. `?` is not allowed in test blocks, so
-  `json.parse(…) ?? .null` stands in, and a `switch` on the result looks inside it.
+  `json.decode<json.Json>(…) ?? .null` stands in, and a `switch` on the result looks inside it.
 
 <!-- include: json-config/sessions/test.txt -->
 ```text

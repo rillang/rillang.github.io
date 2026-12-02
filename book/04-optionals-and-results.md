@@ -160,6 +160,69 @@ empty input: not a number:
   answer (an optional settings file that is missing). Otherwise propagate it with `?` or
   handle `.err(e)` in a `switch`.
 
+## Reading until the end
+
+A function that reads one item at a time returns `T?!`: an item, `nil` at the end, or an
+error. `while let` consumes it:
+
+<!-- include: examples/pull_loop.rl -->
+```swift
+struct Lines {
+  text: String
+  pos: Int
+}
+
+/// The next line, nil at the end, an error on a NUL byte.
+fn next(_ r: inout Lines) -> String?! {
+  if r.pos >= r.text.len() {
+    return nil
+  }
+  var end = r.pos
+  while end < r.text.len() && r.text.byteAt(end) != '\n' {
+    if r.text.byteAt(end) == 0 {
+      return fail("NUL byte at $end")
+    }
+    end += 1
+  }
+  let line = r.text.slice(r.pos, end)
+  r.pos = end + 1
+  return line
+}
+
+fn count(_ text: String) -> Int! {
+  var r = Lines(text: text, pos: 0)
+  var n = 0
+  while let line = r.next()? {
+    if line.len() > 0 {
+      n += 1
+    }
+  }
+  return n
+}
+
+fn main() {
+  print("${count("a\n\nb\nc") ?? 0}")
+}
+```
+
+<!-- include: examples/pull_loop.out -->
+```text
+3
+```
+
+| Expression in a `T?!` position | Meaning |
+|---|---|
+| a `T` | the item |
+| `nil` | the end |
+| `fail("…")`, an `Error` | the failure |
+| `r.next()?` in a function returning `T!` or `T?!` | the failure returns; the item or the end comes out as `T?` |
+
+`while let x = e { body }` is exactly `while true { guard let x = e else { break } body }`:
+`break` and `continue` work as in `while`, and `e` is evaluated again each round. The
+loop ends on `nil`, or on an error when `e` is a result. `if let`, `guard let` and
+`while let` over a `T?!` without `?` are compile errors: the binding would hold `T?`,
+dropping the error and never seeing the end.
+
 ## Context, causes and sentinels
 
 <!-- include: examples/error_causes.rl -->

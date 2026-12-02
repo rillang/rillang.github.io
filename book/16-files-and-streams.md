@@ -17,6 +17,10 @@ that state. Calls need a `var`.
 | `read` | fills `buf[0..<n]` with `0 < n <= buf.len()`; `0` means the end of input; an empty `buf` panics |
 | `write` | writes all of `b` or fails (`io.shortWrite`); returns `b.len()` |
 
+A reader of records or messages (csv rows, lines of a process) follows one shape:
+`next(_ r: inout R) -> T?!`, an item, `nil` at the end, or an error, consumed with
+`while let item = r.next()? { … }` ([chapter 4](04-optionals-and-results.md#reading-until-the-end)).
+
 ## Buffer
 
 `io.Buffer` is bytes in memory, read from the front and written at the end: a `Reader` and

@@ -14,7 +14,7 @@ fn kind(_ j: json.Json) -> String = switch j {
 }
 
 fn main() -> Void! {
-  let doc = json.parse(fs.readFile(os.args()[0])?)?
+  let doc = json.decode<json.Json>(fs.readFile(os.args()[0])?)?
   let fields = switch doc {
     case .obj(f): f
     default: return fail("expected an object, got ${kind(doc)}")
