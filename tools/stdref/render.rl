@@ -45,7 +45,7 @@ fn parseLinks(_ j: json.Json) -> [Link] {
 
 /// The module `rill doc --json` printed in `s`.
 pub fn parseModule(_ s: String) -> Module! {
-  let j = json.parse(s)?
+  let j = json.decode<json.Json>(s)?
   let path = field(j, "module")
   if path == "" {
     return fail("no module in the JSON")
@@ -152,5 +152,5 @@ pub fn searchJson(_ mods: [Module]) -> String {
       all.push(entry("${m.path}.${it.name}", it.kind, url + "#" + it.name))
     }
   }
-  return json.stringify(json.Json.arr(all)) + "\n"
+  return (json.encode(json.Json.arr(all)) ?? "[]") + "\n"
 }
