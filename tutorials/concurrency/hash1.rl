@@ -16,7 +16,7 @@ fn main() -> Void! {
   if args.len() != 1 {
     return fail("usage: hash1 <dir>")
   }
-  let start = time.monotonic()
+  let start = time.instant()
   var bytes = 0
   for f in fs.walk(args[0])? {
     let e = hashFile(f)?

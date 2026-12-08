@@ -13,7 +13,7 @@ fn main() -> Void! {
   for t in json.items(json.get(tasks, "tasks")) {
     let name = json.str(json.get(t, "name")) ?? "?"
     let argv = json.items(json.get(t, "run")).map { a in json.str(a) ?? "" }
-    let start = time.monotonic()
+    let start = time.instant()
     let code = os.run(argv)?
     print("== $name: exit $code in ${time.text(time.since(start))}")
     if code != 0 {

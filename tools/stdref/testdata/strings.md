@@ -284,7 +284,7 @@ print("${opt(lastIndex("a.b.c", "."))} ${opt(lastIndex("abc", "x"))}")
 fn replace(_ s: String, _ old: String, _ new: String) -> String
 ```
 
-`s` with every occurrence of `old` replaced by `new` (`old` must not be empty).
+`s` with every occurrence of `old` replaced by `new` (an empty `old` returns `s`).
 
 ```swift
 print(replace("a-b-c", "-", "+"))
@@ -304,7 +304,7 @@ a+b+c
 fn toUpper(_ s: String) -> String
 ```
 
-`s` with ASCII letters in upper case.
+`s` with ASCII letters in upper case (`s` itself when none changes).
 
 ```swift
 print(toUpper("rill"))
@@ -324,7 +324,7 @@ RILL
 fn toLower(_ s: String) -> String
 ```
 
-`s` with ASCII letters in lower case.
+`s` with ASCII letters in lower case (`s` itself when none changes).
 
 ```swift
 print(toLower("RiLL"))

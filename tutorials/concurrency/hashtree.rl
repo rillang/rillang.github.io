@@ -23,7 +23,7 @@ fn main() -> Void! {
   if args.len() != 1 || workers < 1 {
     return fail("usage: hashtree [-j N] <dir>")
   }
-  let start = time.monotonic()
+  let start = time.instant()
   let files = fs.walk(args[0])?
   let jobs = Channel<String>(capacity: 64)
   let results = Channel<Entry>(capacity: 64)

@@ -29,7 +29,7 @@ fn main() -> Void! {
   if args.len() != 1 {
     return fail("usage: hash1 <dir>")
   }
-  let start = time.monotonic()
+  let start = time.instant()
   var bytes = 0
   for f in fs.walk(args[0])? {
     let e = hashFile(f)?
@@ -43,7 +43,7 @@ fn main() -> Void! {
 - `fs.walk(dir)` returns every file below `dir`, sorted, as paths starting with `dir`.
 - `sha256.sum(s)` hashes a `String` (strings are bytes, so a file's contents are a fine
   input) and returns lower-case hex.
-- `time.monotonic()` is a clock reading for measuring; `time.since(start)` is the
+- `time.instant()` is a clock reading for measuring (an `Instant`); `time.since(start)` is the
   `Duration` since then and `time.text` formats it (`"417.218ms"`). Timing goes to standard
   error, so standard output stays the clean list.
 
@@ -104,7 +104,7 @@ fn main() -> Void! {
   if args.len() != 1 {
     return fail("usage: hash2 <dir>")
   }
-  let start = time.monotonic()
+  let start = time.instant()
   let files = fs.walk(args[0])?
   // [String] -> [Entry!]: an error is a value like any other
   let results = files.parMap { hashFile($) }
@@ -155,7 +155,7 @@ fn main() -> Void! {
   if args.len() != 1 || workers < 1 {
     return fail("usage: hashtree [-j N] <dir>")
   }
-  let start = time.monotonic()
+  let start = time.instant()
   let files = fs.walk(args[0])?
   let jobs = Channel<String>(capacity: 64)
   let results = Channel<Entry>(capacity: 64)

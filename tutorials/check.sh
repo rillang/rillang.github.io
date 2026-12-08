@@ -16,6 +16,7 @@
 cd "$(dirname "$0")/.." || exit 1
 repo=$(pwd)
 T="$repo/tutorials"
+export RILL_AGENT=0 # expected files hold the human output, also when an agent runs this
 RILL=${RILL:-../rill/out/rill} # the compiler: a checkout of rillang/rill next to this one
 case "$RILL" in /*) ;; *) RILL="$repo/$RILL" ;; esac
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/rill-tutorials.XXXXXX")

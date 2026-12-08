@@ -16,7 +16,7 @@ fn main() -> Void! {
   if args.len() != 1 {
     return fail("usage: hash2 <dir>")
   }
-  let start = time.monotonic()
+  let start = time.instant()
   let files = fs.walk(args[0])?
   // [String] -> [Entry!]: an error is a value like any other
   let results = files.parMap { hashFile($) }
