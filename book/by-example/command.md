@@ -41,7 +41,7 @@ stdout: hello from /
 stderr: oops
 cat: piped in
 timed out true, code -1
-cannot run no-such-program
+cannot run no-such-program: no such file or directory (errno 2)
 ```
 
 [Index](README.md)
