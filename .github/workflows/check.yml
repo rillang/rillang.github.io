@@ -32,6 +32,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue create --repo "$GITHUB_REPOSITORY" --label kind/docs \
-            --title "Nightly check failed against rillang/rill $(cd rill-src && git rev-parse --short HEAD)" \
-            --body "A sample no longer matches the compiler: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          # one open issue for a red streak: later nights comment on it
+          sha=$(cd rill-src && git rev-parse --short HEAD)
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Nightly check failed in:title" --json number -q '.[0].number')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Still red against rillang/rill $sha: $run"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --label kind/docs \
+              --title "Nightly check failed against rillang/rill $sha" \
+              --body "A sample no longer matches the compiler: $run"
+          fi
