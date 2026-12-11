@@ -201,6 +201,10 @@ by-example:
       path: book/by-example/fixtures.md
       url: /book/by-example/fixtures.html
       group: "Programs"
+    - title: "Testing timeouts"
+      path: book/by-example/testing-timeouts.md
+      url: /book/by-example/testing-timeouts.html
+      group: "Programs"
     - title: "Command-line arguments"
       path: book/by-example/args.md
       url: /book/by-example/args.html
