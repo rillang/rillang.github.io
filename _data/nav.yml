@@ -109,6 +109,10 @@ by-example:
       path: book/by-example/labels.md
       url: /book/by-example/labels.html
       group: "Functions"
+    - title: "Variadic parameters"
+      path: book/by-example/variadics.md
+      url: /book/by-example/variadics.html
+      group: "Functions"
     - title: "Closures"
       path: book/by-example/closures.md
       url: /book/by-example/closures.html
