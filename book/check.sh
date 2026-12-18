@@ -3,6 +3,7 @@
 #   - runs it and compares the output with the expected file next to it
 #   - rill fmt --check and rill lsp --check on every source
 #   - the code blocks copied into pages are up to date (sync.sh --check)
+#   - every flag in `rill help test` and `rill help bench` appears in the book
 #
 # File conventions (as in tests/, AGENTS.md):
 #   name.rl       + name.out   run, exit 0, stdout
@@ -18,7 +19,7 @@
 #
 # Usage: sh book/check.sh            (RILL=... for another compiler, default ../rill/out/rill)
 #        sh book/check.sh <regex>    only the examples whose path matches (grep -E); skips
-#                                    the sync check
+#                                    the sync and flag checks
 #        UPDATE=1 sh book/check.sh   rewrite the expected files (review the diff!)
 cd "$(dirname "$0")/.." || exit 1
 export RILL_AGENT=0 # expected files hold the human output, also when an agent runs this
@@ -114,6 +115,16 @@ fi
 if [ -n "$filter" ]; then :; elif sh book/sync.sh --check >"$tmp/out" 2>&1; then ok; else
   bad "pages out of date (run sh book/sync.sh):"
   sed 's/^/  /' "$tmp/out"
+fi
+
+# Drift: a flag of `rill help <cmd>` the book does not mention. The help is the source.
+# The flag must match as a whole word: --update-max does not document --update.
+if [ -z "$filter" ]; then
+  for cmd in test bench; do
+    for flag in $("$RILL" help $cmd 2>/dev/null | grep -oE -- '--[a-z][a-z0-9-]*' | sort -u); do
+      if grep -qE -- "$flag([^a-z0-9-]|\$)" book/*.md; then ok; else bad "book: rill $cmd $flag not documented"; fi
+    done
+  done
 fi
 
 rm -rf "$tmp"
