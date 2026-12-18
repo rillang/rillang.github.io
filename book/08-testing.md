@@ -254,19 +254,133 @@ blocks are not built. Every package is compiled and run in a process of its own,
 panic ends only its package. The output has one line per package, then the failures with
 their values, then a result line; the exit code is 0 only when every test passed.
 
-| Flag | |
+| Flag | What it does |
 |---|---|
-| `--run <regex>` | only the tests whose name matches (`std/regexp` syntax, unanchored); split at `/` (outside `[]` and `()`), part *i* matches subtest level *i*: `--run 'sign per row/zero'` |
+| `--run <regex>` | only the tests whose name matches (`std/regexp` syntax, unanchored); split at `/` (outside `[]` and `()`), part *i* matches subtest level *i*: `--run 'sign per row/zero'`. `a\|b` runs both; the run fails when an alternative selects no test |
+| `--skip <regex>` | do not run the tests whose name matches (not reported); split at `/` like `--run` |
 | `-v` | one line per test, with its output |
-| `-p N` | packages tested in parallel (default: the number of cores) |
+| `-p N`, `--parallel N` | processes at once, over all packages (default: the number of cores) |
 | `--count N` | run the tests N times; never from the cache |
+| `--retries N` | rerun a failed test up to N times; one that passes on a later try is reported `FLAKY` (exit 0), never as a plain pass |
+| `--timeout D` | stop a test binary after `D` (default `10m`; `0`: never): `--timeout 30s` |
+| `--shuffle S` | run the top-level tests of each package in random order: `on` (seed from the clock), `off` (default) or a seed; prints `shuffle seed N` |
+| `--shard i/n`, `a-b/n` | run only part *i* of *n* (parts *a* to *b*) of the tests, split by a hash of the test name: `--shard 2/4` |
+| `--shard-times <file>` | with `--shard`: split by the times in a times file (as `RILL_TEST_TIMES` writes it), longest first into the lightest part |
+| `--changed-since <ref>` | only the packages a change since the merge base with `<ref>` reaches, and the packages that import them: `--changed-since origin/main` |
+| `--failfast` | after the first failure no other test or package starts; they are reported not run |
+| `--no-progress` | no `progress:` line every 5 s |
 | `--json` | one JSON event per line instead of the report |
+| `--slowest N` | after the report, list the N slowest tests and how many test processes ran at once on average |
+| `--update` | write the files of `expectSnapshot` and `expectGolden`; never from the cache |
+| `--update-max N` | with `--update`: rewrite nothing when more than N files would change (default 10, `0` = no limit) |
 | `--bench <regex>` | after the tests, run the benchmarks whose name matches (`.` = all) |
 | `--benchtime D` | time per benchmark (`1s`, the default; `500ms`) or iterations (`100x`) |
+| `--fuzz <regex>`, `--fuzztime D` | fuzz the one target that matches; for how long (`10s`) or how many inputs (`5000x`) |
+| `--cover`, `--coverprofile F`, `--coverpkg P,Q`, `--covermode M` | statement coverage (see Coverage) |
+| `--mutate[=<regex>]` | change the package's code in small ways and list the changes no test notices; `<regex>` picks functions by name |
+| `--cpuprofile F`, `--memprofile F`, `--memprofilerate N` | profiles of the test binary (one package; see `rill pprof`) |
 | `--opt=0`, `--target=…`, `--deny-warnings` | as for `rill build` |
 
 Output a test prints is shown with its failure (and always with `-v`). Colours are used only
 when the output is a terminal (and `NO_COLOR` is unset).
+
+## When tests misbehave
+
+**A test hangs.** A test binary that runs longer than `--timeout` (default 10 minutes)
+stops itself, prints `panic: test timed out after D` with the running tests and their age,
+and the running tests fail. Set a lower limit in CI. A test still running after 60 s prints
+a `SLOW` line on stderr.
+
+```sh
+$ rill test --timeout 2s ./...
+panic: test timed out after 2s
+running tests:
+	hangs (2.01s)
+```
+
+**A test is flaky.** Find order dependence with `--shuffle`: it prints the seed, and the
+same seed gives the same order. Find races and state left behind with `--count`, which runs
+the tests N times (never from the cache).
+
+```sh
+$ rill test --shuffle on book/examples/testing.test.rl
+shuffle seed 856620000
+$ rill test --shuffle 856620000 book/examples/testing.test.rl   # the same order again
+$ rill test --count 50 ./lexer
+```
+
+`--retries N` reruns a failed test up to N times. A test that passes on a later try is
+reported `FLAKY` and the run exits 0; it is never reported as a plain pass, and the `end`
+event carries `"flaky":true`. Use it to keep CI moving while you fix the test, not to hide it.
+
+**Stop at the first failure.** `--failfast` starts no other test or package after one
+failed; they are reported not run. A panic does not start the continuation process either.
+
+**A test is slow.** `--slowest N` lists the N slowest tests after the report, with how many
+test processes ran at once on average, so you see whether the time is one test or the schedule.
+
+```sh
+$ rill test --slowest 5 ./...
+```
+
+**Run a subset.** `--run` selects by name, `--skip` removes by name; both split at `/` for
+subtests.
+
+```sh
+$ rill test --run 'clamp|add' book/examples/testing.test.rl
+$ rill test --skip 'failing' book/examples/testing.test.rl
+```
+
+`--changed-since <ref>` selects packages: those with a file that differs from the merge base
+of `<ref>` and `HEAD` (committed, staged, unstaged or untracked) and those that import them.
+A changed `rill.mod` selects the whole module. One line says how many files changed and how
+many packages they reach. It compares sources, not the toolchain: after a new `rill`, run
+without it. A missing ref or no Git repository exits 2.
+
+```sh
+$ rill test --changed-since origin/main ./...
+```
+
+**Split a run in CI.** `--shard i/n` runs the i-th of n parts of the tests, split by a hash
+of the test name; tests with subtests run in every part and their subtests are split.
+`a-b/n` runs parts a to b. One job per part:
+
+```sh
+$ rill test --shard 1/4 ./...
+$ rill test --shard 2/4 ./...
+```
+
+Hashing can leave one part slower than the others. `--shard-times <file>` splits by the
+times of an earlier run (a times file, as `RILL_TEST_TIMES` writes it): longest first into
+the lightest part. Tests the file does not list are split by name. `--changed-since` and
+`--shard` combine: the shards split what is left.
+
+**Update golden files.** `--update` writes the files of `expectSnapshot` and `expectGolden`
+(see Snapshots). `--update-max N` is the guard: when more than N files would change
+(default 10), nothing is written and the run fails. `--update-max 0` removes the limit.
+
+```sh
+$ rill test --update --update-max 3 ./report
+```
+
+**Do the tests catch a bug?** `--mutate` changes the package's code in small, type-correct
+ways (an operator flipped, an `Int` literal moved by one, a `Bool` negated, a function body
+replaced by a zero value) and lists every change no test notices as a gap, with a score per
+function. Nothing is written to your sources. Test blocks and `_test.rl` files are never
+changed. `--mutate=<regex>` picks functions by name; with `--changed-since <ref>` only the
+functions whose lines changed are mutated. The run exits 1 when a gap remains.
+
+```sh
+$ rill test --mutate book/examples/lib/geometry
+book/examples/lib/geometry/geometry.rl:24:48: length2: + -> - uncovered
+    pub fn length2(_ v: Vec2) -> Int = square(v.x) + square(v.y)
+mutate book/examples/lib/geometry  10 mutants, 7 killed, 3 gaps  70.0 %  (0.5s)
+```
+
+A change no test can notice goes in `testdata/mutate/equivalent.txt` of the package, one per
+line (`file:line:col kind from -> to  # reason`); it is listed as equivalent and does not
+fail the run. `--mutate` is not combined with `--fuzz`, `--bench`, `--update`, `--cover`,
+`--coverprofile`, `--shard`, `--count`, `--retries` or the profiles, and is never cached.
 
 ### The test cache
 
@@ -296,17 +410,22 @@ ok    lexer      12 tests   (cached)
 {"event":"result","result":"fail","passed":11,"failed":1,"panicked":0,"notRun":0,"packages":1,"ns":130000000}
 ```
 
-| Event | Fields |
-|---|---|
-| `build` | the build failed: `ok` (false), `output` (diagnostics) |
-| `start` | `test` |
-| `output` | `text`: a test's output (with `test`) or text outside tests |
-| `expect` | a failed expectation: `file`, `line`, `source`, `left`, `right`, `msg` (absent ones left out); for a `?` that met an error, `source` is the expression and `msg` the error |
-| `end` | `test`, `result` (`ok`, `fail`, `panic`, `notrun`), `ns`, `panic` (its text) |
-| `package` | `result` (`ok`, `fail`, `panic`, `buildfail`, `notests`), counts, `ns`, `cached` |
-| `result` | the totals over all packages |
+| Event | Fields | When |
+|---|---|---|
+| `build` | `pkg`, `ok` (false), `output` | the build failed |
+| `start` | `pkg`, `test`, `run` | a test starts (not for a test that did not run) |
+| `expect` | `pkg`, `test` or `bench`, `run`, `file`, `line`, `source`, `left`, `right`, `msg` | a failed expectation; `left`, `right` and `msg` are left out when absent |
+| `output` | `pkg`, `text`, and `test` or `bench`, `run` | a test's or bench's output; also the warnings of the build and text outside tests (the exit text of a binary) |
+| `end` | `pkg`, `test`, `run`, `result` (`ok`, `fail`, `panic`, `notrun`), `ns`, `panic`, `timeout`, `tries`, `flaky` | a test ends; `panic` for a panic or a timeout, `timeout` (true) after `--timeout`, `tries` when `--retries` ran it more than once, `flaky` (true) when a later try passed |
+| `bench` | `pkg`, `bench`, `run`, `result`, `n`, `nsPerOp`, `bytesPerOp`, `allocsPerOp`, `panic` | a bench ends; the numbers only when it passed, `panic` when it panicked |
+| `fuzz` | `pkg`, `target`, `result`, `execs`, `corpus`, `ns`, `file`, `input`, `failure` | a `--fuzz` run ends; `file` and `input` with a saved failing input, `failure` with its text |
+| `package` | `pkg`, `result` (`ok`, `fail`, `panic`, `buildfail`, `notrun`, `notests`), `passed`, `benches`, `flaky`, `failed`, `panicked`, `notRun`, `ns`, `cached`, `shardLeaves`, `leaves`, `coverage` | a package is done; `benches` and `flaky` are left out when 0, `shardLeaves` and `leaves` only under `--shard`, `coverage` (percent) only under `--cover` and not after a panic; `notrun` is a package `--failfast` did not start |
+| `result` | `result` (`ok`, `fail`), `passed`, `benches`, `flaky`, `failed`, `panicked`, `notRun`, `packages`, `ns`, `update`, `reason`, `unmatched`, `shuffle`, `shard`, `shardLeaves`, `leaves`, `coverage`, `slowest`, `testNs`, `tailNs` | last event: the totals over all packages. `update` (`"failed"`) after a refused or conflicting `--update`; `reason` (`"no-tests"`) and `unmatched` (the `--run` alternatives that selected nothing) when no test matched; `shuffle` (the seed) under `--shuffle`; `shard` under `--shard`; `slowest` (`pkg`, `test`, `ns` per test), `testNs` and `tailNs` under `--slowest` |
 
-With `--count` above 1, `start`, `output`, `expect` and `end` carry `run` (from 1).
+Times are 0 where the report hides them. `--changed-since` adds a `since`
+event before the others.
+
+With `--count` above 1, `start`, `output`, `expect`, `end` and `bench` carry `run` (from 1).
 
 ## Benchmarks
 
@@ -390,6 +509,15 @@ interval (`± ∞`).
 
 - `~` means no significant difference (`p` of 0.05 or more): the difference is within noise.
 - `?` means too few runs for the test: use `--count 4` or more, 10 recommended.
+
+| `rill bench compare` flag | What it does |
+|---|---|
+| `--json` | one JSON event per bench and metric, the benches missing from a side or failed, then a result line |
+| `--fail-above P` | exit 1 when a significant change makes a metric more than `P` % worse (`5`, `5%`, `2.5`); needs two files |
+
+```sh
+$ rill bench compare --fail-above 5 old.json new.json   # in CI: fail on a 5 % regression
+```
 
 ## Parallel tests
 
