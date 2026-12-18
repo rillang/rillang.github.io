@@ -102,7 +102,8 @@ a|b||c
 fn lines(_ s: String) -> [String]
 ```
 
-The lines of `s`, without their line endings.
+The lines of `s`, without their line endings ("\n" or "\r\n"); "" has none, "\n" has one empty line.
+A "\r" elsewhere stays in its line, as Go's bufio.ScanLines does.
 
 ```swift
 print("${lines("one\ntwo\n").len()}")
@@ -122,7 +123,8 @@ print("${lines("one\ntwo\n").len()}")
 fn trim(_ s: String) -> String
 ```
 
-`s` without leading and trailing whitespace.
+`s` without leading and trailing ASCII whitespace: space, "\t", "\r" and "\n".
+Other spaces ("\v", "\f", U+0085, U+00A0, …) stay; std/unicode has the Unicode classes.
 
 ```swift
 print("[" + trim("  hi\t\n") + "]")
@@ -304,7 +306,7 @@ a+b+c
 fn toUpper(_ s: String) -> String
 ```
 
-`s` with ASCII letters in upper case (`s` itself when none changes).
+`s` with ASCII letters in upper case (`s` itself when none changes); other letters stay as they are.
 
 ```swift
 print(toUpper("rill"))
@@ -324,7 +326,7 @@ RILL
 fn toLower(_ s: String) -> String
 ```
 
-`s` with ASCII letters in lower case (`s` itself when none changes).
+`s` with ASCII letters in lower case (`s` itself when none changes); other letters stay as they are.
 
 ```swift
 print(toLower("RiLL"))
