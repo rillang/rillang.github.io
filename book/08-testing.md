@@ -261,7 +261,7 @@ their values, then a result line; the exit code is 0 only when every test passed
 | `-v` | one line per test, with its output |
 | `-p N`, `--parallel N` | processes at once, over all packages (default: the number of cores) |
 | `--count N` | run the tests N times; never from the cache |
-| `--retries N` | rerun a failed test up to N times; one that passes on a later try is reported `FLAKY` (exit 0), never as a plain pass |
+| `--retries N` | rerun a failed or timed-out test up to N times; not with `--count` above 1, `--update`, `--failfast`, `--fuzz` or `--bench`; one that passes on a later try is reported `FLAKY` (exit 0), never as a plain pass |
 | `--timeout D` | stop a test binary after `D` (default `10m`; `0`: never): `--timeout 30s` |
 | `--shuffle S` | run the top-level tests of each package in random order: `on` (seed from the clock), `off` (default) or a seed; prints `shuffle seed N` |
 | `--shard i/n`, `a-b/n` | run only part *i* of *n* (parts *a* to *b*) of the tests, split by a hash of the test name: `--shard 2/4` |
@@ -292,10 +292,18 @@ and the running tests fail. Set a lower limit in CI. A test still running after 
 a `SLOW` line on stderr.
 
 ```sh
-$ rill test --timeout 2s ./...
+$ rill test --timeout 2s h.test.rl
+FAIL  h.test.rl    2 tests   0.00s   (1 failed)
+
+failures:
+
+--- FAIL h.test.rl: hangs
 panic: test timed out after 2s
 running tests:
-	hangs (2.01s)
+	hangs (2.007s)
+stack:
+  __rl_main
+…
 ```
 
 **A test is flaky.** Find order dependence with `--shuffle`: it prints the seed, and the
@@ -309,7 +317,7 @@ $ rill test --shuffle 856620000 book/examples/testing.test.rl   # the same order
 $ rill test --count 50 ./lexer
 ```
 
-`--retries N` reruns a failed test up to N times. A test that passes on a later try is
+`--retries N` reruns a failed or timed-out test up to N times (not with `--count` above 1, `--update`, `--failfast`, `--fuzz` or `--bench`). A test that passes on a later try is
 reported `FLAKY` and the run exits 0; it is never reported as a plain pass, and the `end`
 event carries `"flaky":true`. Use it to keep CI moving while you fix the test, not to hide it.
 
@@ -333,7 +341,7 @@ $ rill test --skip 'failing' book/examples/testing.test.rl
 
 `--changed-since <ref>` selects packages: those with a file that differs from the merge base
 of `<ref>` and `HEAD` (committed, staged, unstaged or untracked) and those that import them.
-A changed `rill.mod` selects the whole module. One line says how many files changed and how
+A changed `rill.mod`, `rill.sum` or `rill.work` selects the whole module, a changed `_test.rl` only its own package. One line says how many files changed and how
 many packages they reach. It compares sources, not the toolchain: after a new `rill`, run
 without it. A missing ref or no Git repository exits 2.
 
@@ -372,9 +380,15 @@ functions whose lines changed are mutated. The run exits 1 when a gap remains.
 
 ```sh
 $ rill test --mutate book/examples/lib/geometry
+book/examples/lib/geometry/geometry.rl:24:8: length2: body -> return 0 uncovered
+    pub fn length2(_ v: Vec2) -> Int = square(v.x) + square(v.y)
+book/examples/lib/geometry/geometry.rl:24:8: length2: body -> return 1 uncovered
+    pub fn length2(_ v: Vec2) -> Int = square(v.x) + square(v.y)
 book/examples/lib/geometry/geometry.rl:24:48: length2: + -> - uncovered
     pub fn length2(_ v: Vec2) -> Int = square(v.x) + square(v.y)
-mutate book/examples/lib/geometry  10 mutants, 7 killed, 3 gaps  70.0 %  (0.5s)
+mutate book/examples/lib/geometry  10 mutants, 7 killed, 3 gaps  70.0 %  (0.1s)
+  fn       mutants  killed  gaps  score
+  length2        3       0     3    0.0 %
 ```
 
 A change no test can notice goes in `testdata/mutate/equivalent.txt` of the package, one per
@@ -414,16 +428,24 @@ ok    lexer      12 tests   (cached)
 |---|---|---|
 | `build` | `pkg`, `ok` (false), `output` | the build failed |
 | `start` | `pkg`, `test`, `run` | a test starts (not for a test that did not run) |
-| `expect` | `pkg`, `test` or `bench`, `run`, `file`, `line`, `source`, `left`, `right`, `msg` | a failed expectation; `left`, `right` and `msg` are left out when absent |
+| `expect` | `pkg`, `test` or `bench`, `run`, `file`, `line`, `source`, `left`, `right`, `msg` | a failed expectation; `left`, `right` and `msg` are left out when absent; for a `?` that met an error, `source` is the expression and `msg` the error |
 | `output` | `pkg`, `text`, and `test` or `bench`, `run` | a test's or bench's output; also the warnings of the build and text outside tests (the exit text of a binary) |
-| `end` | `pkg`, `test`, `run`, `result` (`ok`, `fail`, `panic`, `notrun`), `ns`, `panic`, `timeout`, `tries`, `flaky` | a test ends; `panic` for a panic or a timeout, `timeout` (true) after `--timeout`, `tries` when `--retries` ran it more than once, `flaky` (true) when a later try passed |
+| `end` | `pkg`, `test`, `run`, `result` (`ok`, `fail`, `panic`, `notrun`), `ns`, `panic`, `timeout`, `tries`, `flaky` | a test ends; `panic` for a panic or a timeout, and on a flaky pass the first try's text, `timeout` (true) after `--timeout`, `tries` when `--retries` ran it more than once, `flaky` (true) when a later try passed |
 | `bench` | `pkg`, `bench`, `run`, `result`, `n`, `nsPerOp`, `bytesPerOp`, `allocsPerOp`, `panic` | a bench ends; the numbers only when it passed, `panic` when it panicked |
 | `fuzz` | `pkg`, `target`, `result`, `execs`, `corpus`, `ns`, `file`, `input`, `failure` | a `--fuzz` run ends; `file` and `input` with a saved failing input, `failure` with its text |
 | `package` | `pkg`, `result` (`ok`, `fail`, `panic`, `buildfail`, `notrun`, `notests`), `passed`, `benches`, `flaky`, `failed`, `panicked`, `notRun`, `ns`, `cached`, `shardLeaves`, `leaves`, `coverage` | a package is done; `benches` and `flaky` are left out when 0, `shardLeaves` and `leaves` only under `--shard`, `coverage` (percent) only under `--cover` and not after a panic; `notrun` is a package `--failfast` did not start |
 | `result` | `result` (`ok`, `fail`), `passed`, `benches`, `flaky`, `failed`, `panicked`, `notRun`, `packages`, `ns`, `update`, `reason`, `unmatched`, `shuffle`, `shard`, `shardLeaves`, `leaves`, `coverage`, `slowest`, `testNs`, `tailNs` | last event: the totals over all packages. `update` (`"failed"`) after a refused or conflicting `--update`; `reason` (`"no-tests"`) and `unmatched` (the `--run` alternatives that selected nothing) when no test matched; `shuffle` (the seed) under `--shuffle`; `shard` under `--shard`; `slowest` (`pkg`, `test`, `ns` per test), `testNs` and `tailNs` under `--slowest` |
 
-Times are 0 where the report hides them. `--changed-since` adds a `since`
-event before the others.
+Times are 0 where the report hides them.
+
+`--changed-since` and `--mutate` add events of their own:
+
+| Event | Fields | When |
+|---|---|---|
+| `since` | `Action` (`"since"`), `Ref`, `Base`, `Changed`, `Selected` (package names), `Total` | before the package events, under `--changed-since`. It has capitalized keys and `Action` where the others have `event`; that is how the compiler writes it today |
+| `gap` | `pkg`, `file`, `line`, `col`, `fn`, `kind`, `from`, `to`, `class`, `source` | `--mutate`: a change no test noticed; `source` is the source line |
+| `mutant` | `pkg`, `file`, `line`, `col`, `fn`, `kind`, `from`, `to`, `class` | `--mutate -v`: a change that is not a gap |
+| `mutate` | `pkg`, `mutants`, `killed`, `timeouts`, `gaps`, `uncovered`, `extraWork`, `equivalent`, `score` (0 to 1), `ms` | `--mutate`: the totals of a package |
 
 With `--count` above 1, `start`, `output`, `expect`, `end` and `bench` carry `run` (from 1).
 

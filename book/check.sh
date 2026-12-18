@@ -121,7 +121,9 @@ fi
 # The flag must match as a whole word: --update-max does not document --update.
 if [ -z "$filter" ]; then
   for cmd in test bench; do
-    for flag in $("$RILL" help $cmd 2>/dev/null | grep -oE -- '--[a-z][a-z0-9-]*' | sort -u); do
+    flags=$("$RILL" help $cmd 2>/dev/null | grep -oE -- '--[a-z][a-z0-9-]*' | sort -u)
+    [ -n "$flags" ] || bad "book: rill help $cmd failed or lists no flags"
+    for flag in $flags; do
       if grep -qE -- "$flag([^a-z0-9-]|\$)" book/*.md; then ok; else bad "book: rill $cmd $flag not documented"; fi
     done
   done
