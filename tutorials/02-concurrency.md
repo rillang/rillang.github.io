@@ -231,7 +231,7 @@ How it fits together:
 A task may capture `let` values only, and gets a **deep copy** of each when it starts.
 The producer works on its own copy of `files`; `Entry` values sent through `results`
 arrive as copies too. No task can ever see another task change a value under it, so there
-are no data races on ordinary values; sharing is explicit (`Channel`, `Mutex`, `Atomic`).
+are no data races on ordinary values; sharing is explicit (`Channel`, `Mutex`, `Atomic`). Closures, interface values and generic values cross the same way, with no annotation.
 
 That is why the program copies `var workers` into `let n` before spawning. Capturing the
 `var` directly is a compile error, because two tasks could then race on it:

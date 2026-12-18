@@ -70,8 +70,24 @@ error[E0025]: 'spawn' cannot capture 'var' total: tasks would share it; capture 
 ```
 
 Copy the value into a `let` first, or share it through a `Mutex`, an `Atomic` or a
-channel. A value that cannot be copied (a closure capturing something that cannot cross,
-a `StringBuilder`) cannot cross a task boundary either (E0025).
+channel.
+
+Closures, interface values, generic values and `StringBuilder`s cross a task boundary too,
+with no annotation. A closure sent over a channel can run in the task that receives it:
+
+```swift
+fn main() {
+  let jobs = Channel<(Int) -> Int>(capacity: 1)
+  let k = 10
+  group {
+    spawn {
+      for f in jobs { print("${f(2)}") }
+    }
+    jobs.send({ x in x * k })
+    jobs.close()
+  }
+}
+```
 
 ## Channels
 

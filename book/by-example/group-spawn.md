@@ -35,6 +35,6 @@ fn main() {
 4 tasks done
 ```
 
-Captured `let` values are copied into the task; capturing a `var` is error E0025.
+Captured `let` values are copied into the task; closures, interface values and generic values cross too. Capturing a `var` is error E0025.
 
 [Index](README.md)
