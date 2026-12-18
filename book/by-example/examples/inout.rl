@@ -17,7 +17,11 @@ fn main() {
   let first = c.next()
   let second = next(&c)
   print("$first $second ${c.pos}")
+  var a = 1
+  var b = 2
+  swap(&a, &b)
+  print("$a $b")
   var xs = [1, 2]
-  swap(&xs[0], &xs[1])
+  xs.swapAt(0, 1)
   print("${xs[0]} ${xs[1]}")
 }
