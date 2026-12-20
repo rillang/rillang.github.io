@@ -8,6 +8,7 @@
 # File conventions (as in tests/, AGENTS.md):
 #   name.rl       + name.out        run, exit 0, stdout
 #   name.test.rl  + name.test.out   rill test, stdout (failing tests are allowed: they are examples)
+#   name.test.rl  + name.test.args  extra words for its rill test call (e.g. -v)
 #   name.panic.rl + name.err        run, exit 101, stderr
 #   name.fail.rl  + name.err        run, exit 1, stderr
 #   name.err.rl   + name.err        build, exit 1, stderr (a compile error)
@@ -22,11 +23,14 @@
 # file. Each job prints one line (ok/FAIL + name) when its batch finishes, with the diff
 # of a failure under it; the failed names are listed again at the end.
 #
-# Usage: sh book/check.sh            (RILL=... for another compiler, default ../rill/out/rill)
-#        sh book/check.sh <regex>    only the examples whose path matches (grep -E); skips
-#                                    the sync and flag checks
+# Usage: sh book/check.sh [FILTER]   (RILL=... for another compiler, default ../rill/out/rill)
 #        UPDATE=1 sh book/check.sh   rewrite the expected files (review the diff!)
 #        JOBS=4 sh book/check.sh     run at most 4 jobs at once
+#
+# FILTER is a substring of the example's path: only matching examples run, UPDATE=1
+# rewrites only their expected files, and fmt/lsp check only their sources; the sync
+# and flag checks are skipped. A filter that matches no example fails, so a typo
+# cannot pass silently.
 cd "$(dirname "$0")/.." || exit 1
 export RILL_AGENT=0 # expected files hold the human output, also when an agent runs this
 filter=${1:-}
@@ -83,7 +87,11 @@ job() {
         code=$?
       fi
       ;;
-    test) (cd "$where" && RILL_TEST_NOTIME=1 "$RILL" test --count 1 "$src") >"$jd/out" 2>"$jd/err"
+    test)
+      extra=
+      args=${f%.rl}.args
+      [ -f "$args" ] && extra=$(cat "$args")
+      (cd "$where" && RILL_TEST_NOTIME=1 "$RILL" test --count 1 $extra "$src") >"$jd/out" 2>"$jd/err"
       code=$?
       ;;
     build) (cd "$where" && "$RILL" build -o "$jd/bin" "$src") >"$jd/out" 2>"$jd/err"
@@ -164,7 +172,7 @@ collect() {
 for d in $dirs; do
   for f in "$d"/*.rl; do
     [ -e "$f" ] || continue
-    [ -z "$filter" ] || echo "$f" | grep -Eq "$filter" || continue
+    case "$f" in *"$filter"*) ;; *) continue ;; esac
     base="${f%.rl}"
     case "$f" in
       *.test.rl) launch "$f" test any out "$base.out" ;;
@@ -181,21 +189,31 @@ for d in $dirs; do
   done
   for f in "$d"/lib/*.rl; do
     [ -e "$f" ] || continue
-    [ -z "$filter" ] || echo "$f" | grep -Eq "$filter" || continue
+    case "$f" in *"$filter"*) ;; *) continue ;; esac
     grep -q '^test "' "$f" || continue
     launch "$f" libtest 0 out ""
   done
 done
+if [ -n "$filter" ] && [ "$launched" -eq 0 ]; then
+  echo "check.sh: no example matches '$filter'"
+  rm -rf "$tmp"
+  exit 1
+fi
 wait
 collect
 
 srcs=$(ls book/examples/*.rl book/examples/lib/*.rl book/by-example/examples/*.rl \
   book/by-example/examples/lib/*.rl site/examples/*.rl 2>/dev/null)
-if "$RILL" fmt --check $srcs >"$tmp/out" 2>&1; then ok; else
-  bad "formatting (run rill fmt on these):" < "$tmp/out"
+if [ -n "$filter" ]; then
+  srcs=$(echo "$srcs" | grep -F -- "$filter")
 fi
-if "$RILL" lsp --check $(echo "$srcs" | grep -v '\.err\.rl$') >"$tmp/out" 2>&1; then ok; else
-  bad "language server diagnostics:" < "$tmp/out"
+if [ -n "$srcs" ]; then
+  if "$RILL" fmt --check $srcs >"$tmp/out" 2>&1; then ok; else
+    bad "formatting (run rill fmt on these):" < "$tmp/out"
+  fi
+  if "$RILL" lsp --check $(echo "$srcs" | grep -v '\.err\.rl$') >"$tmp/out" 2>&1; then ok; else
+    bad "language server diagnostics:" < "$tmp/out"
+  fi
 fi
 if [ -n "$filter" ]; then :; elif sh book/sync.sh --check >"$tmp/out" 2>&1; then ok; else
   bad "pages out of date (run sh book/sync.sh):" < "$tmp/out"
