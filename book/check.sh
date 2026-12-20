@@ -19,8 +19,8 @@
 #
 # Every comparison runs as its own background job with its own scratch directory, in
 # batches of $JOBS (default: the core count), so jobs never share a binary or an output
-# file. A job's FAIL line and diff print when its batch finishes; the failed names are
-# listed again at the end.
+# file. Each job prints one line (ok/FAIL + name) when its batch finishes, with the diff
+# of a failure under it; the failed names are listed again at the end.
 #
 # Usage: sh book/check.sh            (RILL=... for another compiler, default ../rill/out/rill)
 #        sh book/check.sh <regex>    only the examples whose path matches (grep -E); skips
@@ -148,6 +148,7 @@ collect() {
     case "$v" in
       ok\ *)
         ok
+        echo "ok ${v#ok }"
         ;;
       fail\ *)
         fail=$((fail + 1))
