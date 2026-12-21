@@ -31,6 +31,12 @@
 # rewrites only their expected files, and fmt/lsp check only their sources; the sync
 # and flag checks are skipped. A filter that matches no example fails, so a typo
 # cannot pass silently.
+#
+# UPDATE=1 records only successful runs, so a broken example cannot rewrite its expected
+# file with garbage and go green on the next run: a run example must build and exit as
+# expected, a compile-error example must fail to build as expected, and a test example
+# must compile (failing tests are allowed — their output is the example). Anything else
+# fails loudly and records nothing.
 cd "$(dirname "$0")/.." || exit 1
 export RILL_AGENT=0 # expected files hold the human output, also when an agent runs this
 filter=${1:-}
@@ -60,12 +66,23 @@ bad() {
   sed 's/^/  /'
 }
 
+# faildetails — the indented failure details (stderr if any, else stdout) in $jd/details.
+# Called from job, which sets jd.
+faildetails() {
+  if [ -s "$jd/err" ]; then
+    sed 's/^/  | /' "$jd/err" | head -10 > "$jd/details"
+  else
+    sed 's/^/  | /' "$jd/out" | head -10 > "$jd/details"
+  fi
+}
+
 # job DIR FILE KIND WANT STREAM EXPECTED — one comparison in its own scratch directory.
 # KIND: run | test | build | build-json | libtest. Writes DIR/verdict ("ok FILE" or
 # "fail FILE (reason)") and DIR/details (the indented diff or stderr of a failure).
 # EXPECTED empty means the exit code alone is the check (lib test blocks).
 job() {
   jd=$1; f=$2; kind=$3; want=$4; stream=$5; expected=$6
+  built=1
   src=$f
   where=.
   case "$f" in
@@ -85,9 +102,19 @@ job() {
       if [ "$code" -eq 0 ]; then
         "$jd/bin" >"$jd/out" 2>"$jd/err"
         code=$?
+      else
+        built=0
       fi
       ;;
     test)
+      # Under UPDATE=1 a test example must compile before its output may be recorded:
+      # rill test exits 1 for a build failure exactly as for failing tests, and a build
+      # failure report must never become the expected output.
+      if [ -n "$UPDATE" ] && ! (cd "$where" && "$RILL" check "$src") >"$jd/check" 2>&1; then
+        echo "fail $f (does not compile; UPDATE=1 did not record)" > "$jd/verdict"
+        sed 's/^/  | /' "$jd/check" | head -10 > "$jd/details"
+        return
+      fi
       extra=
       args=${f%.rl}.args
       [ -f "$args" ] && extra=$(cat "$args")
@@ -104,16 +131,34 @@ job() {
       code=$?
       ;;
   esac
+  # Under UPDATE=1 only a successful run rewrites its expected file (see the header);
+  # every refusal below fails loudly and records nothing.
   if [ -n "$UPDATE" ] && [ -n "$expected" ]; then
-    cp "$jd/$stream" "$expected"
-  fi
-  if [ "$want" != any ] && [ "$code" != "$want" ]; then
-    echo "fail $f (exit $code, want $want)" > "$jd/verdict"
-    if [ -s "$jd/err" ]; then
-      sed 's/^/  | /' "$jd/err" | head -10 > "$jd/details"
-    else
-      sed 's/^/  | /' "$jd/out" | head -10 > "$jd/details"
+    record=0
+    case "$kind" in
+      run) [ "$built" = 1 ] && [ "$code" = "$want" ] && record=1 ;;
+      build|build-json) [ "$code" = "$want" ] && record=1 ;;
+      test) [ "$code" -le 1 ] && ! grep -q 'build failed' "$jd/out" && record=1 ;;
+    esac
+    if [ "$record" = 1 ]; then
+      cp "$jd/$stream" "$expected"
     fi
+  fi
+  if [ "$kind" = run ] && [ "$built" = 0 ]; then
+    msg="fail $f (build failed)"
+    [ -n "$UPDATE" ] && [ -n "$expected" ] && msg="$msg; UPDATE=1 did not record"
+    echo "$msg" > "$jd/verdict"
+    faildetails
+  elif [ "$want" != any ] && [ "$code" != "$want" ]; then
+    msg="fail $f (exit $code, want $want)"
+    [ -n "$UPDATE" ] && [ -n "$expected" ] && msg="$msg; UPDATE=1 did not record"
+    echo "$msg" > "$jd/verdict"
+    faildetails
+  elif [ "$kind" = test ] && [ "$code" -gt 1 ]; then
+    msg="fail $f (rill test exit $code)"
+    [ -n "$UPDATE" ] && [ -n "$expected" ] && msg="$msg; UPDATE=1 did not record"
+    echo "$msg" > "$jd/verdict"
+    faildetails
   elif [ -z "$expected" ]; then
     echo "ok $f" > "$jd/verdict"
     : > "$jd/details"
