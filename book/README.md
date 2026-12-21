@@ -37,11 +37,13 @@ copies of those files.
 
 ```sh
 sh book/check.sh       # run every example, compare output, fmt and lsp checks
+sh book/check.sh name  # only the examples whose path contains "name"
 sh book/sync.sh        # copy changed examples into the pages
 ```
 
 `check.sh` uses the same file conventions as the golden tests: `name.rl` + `name.out`,
-`name.test.rl` (run with `rill test`), `name.panic.rl` / `name.fail.rl` + `name.err` (exit 101
-/ exit 1), `name.err.rl` + `name.err` (a compile error). To change an example, edit the
-`.rl` file, run `UPDATE=1 sh book/check.sh`, review the new expected output, then run
-`sync.sh`.
+`name.test.rl` + `name.test.out` (run with `rill test`; a `name.test.args` file next to
+it adds words to that call, e.g. `-v`), `name.panic.rl` / `name.fail.rl` + `name.err`
+(exit 101 / exit 1), `name.err.rl` + `name.err` (a compile error). To change an example,
+edit the `.rl` file, run `UPDATE=1 sh book/check.sh` (with a name filter to rewrite only
+that example's expected output), review the new expected output, then run `sync.sh`.

@@ -11,6 +11,9 @@
 #
 # In HTML the content starts on the <pre> line and ends with </code></pre>; it is escaped.
 # A line range after the path copies only those lines: <!-- include: examples/x.rl 3-9 -->
+# The block must follow the include comment (blank lines between are kept): an include
+# with no path, or with no fenced/<pre> block after it, is an error in both modes, so a
+# missing example cannot pass --check silently.
 # Usage: sh book/sync.sh            rewrite the pages
 #        sh book/sync.sh --check    only report pages that are out of date
 cd "$(dirname "$0")/.." || exit 1
@@ -20,7 +23,7 @@ tmp=$(mktemp -d)
 sync_page() {
   page="$1"
   dir=$(dirname "$page")
-  awk -v dir="$dir" -v html="$2" '
+  awk -v dir="$dir" -v html="$2" -v page="$page" '
     function esc(s) {
       gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s)
       return s
@@ -64,6 +67,11 @@ sync_page() {
           }
           path = dir "/" path
           state = "open"
+          incLine = NR
+        } else if ($0 ~ /<!-- include:/) {
+          print "sync.sh: " page ": line " NR ": include without a path: " $0 > "/dev/stderr"
+          state = "done"
+          exit 2
         }
         next
       }
@@ -75,14 +83,24 @@ sync_page() {
             emit(path)
             print "</code></pre>"
             state = ($0 ~ /<\/code><\/pre>/) ? "" : "skip"
-          } else {
+          } else if ($0 ~ /^[ \t]*$/) {
             print
+          } else {
+            print "sync.sh: " page ": line " incLine ": include is not followed by a <pre><code> block" > "/dev/stderr"
+            state = "done"
+            exit 2
           }
         } else {
-          print
           if ($0 ~ /^```/) {
+            print
             emit(path)
             state = "skip"
+          } else if ($0 ~ /^[ \t]*$/) {
+            print
+          } else {
+            print "sync.sh: " page ": line " incLine ": include is not followed by a fenced block" > "/dev/stderr"
+            state = "done"
+            exit 2
           }
         }
         next
@@ -95,6 +113,16 @@ sync_page() {
           state = ""
         }
         next
+      }
+    }
+    END {
+      if (state == "open") {
+        print "sync.sh: " page ": line " incLine ": include is not followed by a block (end of file)" > "/dev/stderr"
+        exit 2
+      }
+      if (state == "skip") {
+        print "sync.sh: " page ": line " incLine ": include block is never closed (end of file)" > "/dev/stderr"
+        exit 2
       }
     }
   ' "$page" >"$tmp/page" || { status=1; return; }
