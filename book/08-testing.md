@@ -271,6 +271,7 @@ their values, then a result line; the exit code is 0 only when every test passed
 | `--no-progress` | no `progress:` line every 5 s |
 | `--json` | one JSON event per line instead of the report |
 | `--slowest N` | after the report, list the N slowest tests and how many test processes ran at once on average |
+| `--keep-binary` | keep each package's test binary and list its path after the report (`binary <pkg> <path>`, on stderr under `--json`), to rerun it under lldb or with env vars from the package's directory |
 | `--update` | write the files of `expectSnapshot` and `expectGolden`; never from the cache |
 | `--update-max N` | with `--update`: rewrite nothing when more than N files would change (default 10, `0` = no limit) |
 | `--bench <regex>` | after the tests, run the benchmarks whose name matches (`.` = all) |
@@ -279,7 +280,7 @@ their values, then a result line; the exit code is 0 only when every test passed
 | `--cover`, `--coverprofile F`, `--coverpkg P,Q`, `--covermode M` | statement coverage (see Coverage) |
 | `--mutate[=<regex>]` | change the package's code in small ways and list the changes no test notices; `<regex>` picks functions by name |
 | `--cpuprofile F`, `--memprofile F`, `--memprofilerate N` | profiles of the test binary (one package; see `rill pprof`) |
-| `--opt=0`, `--target=…`, `--deny-warnings` | as for `rill build` |
+| `--opt=0`, `--target=…`, `--deny-warnings`, `--runtime-dir DIR` | as for `rill build`; `--runtime-dir` reads `runtime/*.rl` from `DIR`, not the copy in the compiler |
 
 Output a test prints is shown with its failure (and always with `-v`). Colours are used only
 when the output is a terminal (and `NO_COLOR` is unset).
@@ -539,6 +540,18 @@ interval (`± ∞`).
 
 ```sh
 $ rill bench compare --fail-above 5 old.json new.json   # in CI: fail on a 5 % regression
+```
+
+## Cost of a module: `rill bench`
+
+`rill bench [pkg...]` measures the build time of each selected `main` package (cache off) and
+its benches. `rill bench diff <old> <new>` runs two revisions (versions, commits, or `.` for
+the working tree) interleaved and reports only the changes beyond the tolerance, which
+`--noise P` sets in percent (default 1).
+
+```sh
+$ rill bench diff --count 10 main . ./parser
+$ rill bench diff --noise 3 main . ./parser   # report only changes above 3 %
 ```
 
 ## Parallel tests
